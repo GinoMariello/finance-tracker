@@ -8,6 +8,10 @@ Personal finance app (resume project): bank CSV import â†’ LLM categorization â†
 - Fake data only in tests and fixtures. Never commit a real bank statement.
 - No Claude attribution lines in commits or PRs.
 
+- The app connects to Postgres as `finance_app` (never a superuser), so row-level security applies.
+- Schema changes go through a new Alembic migration in `migrations/versions/`, never by hand.
+
 ## Commands
 - Setup: `python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt`
-- Tests: `.venv/bin/python -m pytest -q`
+- Database (once): `brew install postgresql@17 && brew services start postgresql@17 && scripts/setup_db.sh && .venv/bin/alembic upgrade head`
+- Tests: `.venv/bin/python -m pytest -q` (storage tests need Postgres running; they use the `finance_test` DB)
