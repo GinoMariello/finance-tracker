@@ -1,43 +1,15 @@
-"""Storage tests against a real Postgres database (finance_test). Needs: brew services start postgresql@17."""
-import os
+"""Storage tests against a real Postgres database (fixtures in conftest.py)."""
 from datetime import date
 from decimal import Decimal
-from pathlib import Path
 
 import pytest
-from alembic import command
-from alembic.config import Config
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
 
 from finance_tracker.auth import UsernameTakenError, authenticate, create_user
 from finance_tracker.db import User, session_scope
 from finance_tracker.importer import Transaction
-from finance_tracker.storage import list_transactions, save_transactions
-
-OWNER_URL = os.environ.get("TEST_OWNER_DATABASE_URL", "postgresql+psycopg://localhost/finance_test")
-APP_URL = os.environ.get("TEST_DATABASE_URL", "postgresql+psycopg://finance_app@localhost/finance_test")
-
-
-@pytest.fixture(scope="session")
-def owner_engine():
-    config = Config(str(Path(__file__).parents[1] / "alembic.ini"))
-    config.set_main_option("sqlalchemy.url", OWNER_URL)
-    command.downgrade(config, "base")   # rebuild the schema every run, so no leftover change can hide a bug
-    command.upgrade(config, "head")
-    engine = create_engine(OWNER_URL)
-    yield engine
-    engine.dispose()
-
-
-@pytest.fixture
-def engine(owner_engine):
-    """The app's connection (finance_app role), on empty tables."""
-    with owner_engine.begin() as conn:
-        conn.execute(text("TRUNCATE users, transactions RESTART IDENTITY CASCADE"))
-    engine = create_engine(APP_URL)
-    yield engine
-    engine.dispose()
+from finance_tracker.storage import list_transactions, monthly_summary, save_transactions
 
 
 def make_user(engine, name="alice", password="correct horse battery") -> int:
@@ -165,3 +137,23 @@ def test_app_role_cannot_turn_off_row_level_security(engine):
     with pytest.raises(ProgrammingError, match="must be owner"):
         with session_scope(engine) as s:
             s.execute(text("ALTER TABLE transactions DISABLE ROW LEVEL SECURITY"))
+
+
+# --- filters and summary ----------------------------------------------------------------
+
+def test_list_filters_by_month_and_case_insensitive_search(engine):
+    alice = make_user(engine)
+    october = Transaction(date(2026, 10, 31), "DUNKIN", Decimal("-3.00"))
+    save(engine, alice, [october, COFFEE, LUNCH])
+    with session_scope(engine, alice) as s:
+        assert list_transactions(s, alice, month=date(2026, 11, 1)) == [COFFEE, LUNCH]
+        assert list_transactions(s, alice, search="dunk") == [october, COFFEE]
+        assert list_transactions(s, alice, search="%") == []   # % is literal text, not "match anything"
+
+
+def test_monthly_summary_splits_money_in_and_out():
+    october = Transaction(date(2026, 10, 31), "DUNKIN", Decimal("-3.00"))
+    [oct_, nov] = monthly_summary([october, COFFEE, LUNCH, PAYCHECK])
+    assert (oct_.month, oct_.money_in, oct_.money_out, oct_.net) == ("2026-10", 0, Decimal("-3.00"), Decimal("-3.00"))
+    assert (nov.month, nov.money_in, nov.money_out, nov.net) == (
+        "2026-11", Decimal("1250.00"), Decimal("-17.25"), Decimal("1232.75"))

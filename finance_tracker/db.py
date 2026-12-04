@@ -9,10 +9,10 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from decimal import Decimal
 
-from sqlalchemy import Engine, ForeignKey, Numeric, create_engine, text
+from sqlalchemy import DateTime, Engine, ForeignKey, Numeric, create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
-DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql+psycopg://finance_app@localhost/finance")
+DEFAULT_DATABASE_URL = "postgresql+psycopg://finance_app@localhost/finance"
 
 
 class Base(DeclarativeBase):
@@ -35,8 +35,15 @@ class StoredTransaction(Base):
     amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
 
 
-def make_engine(url: str = DATABASE_URL) -> Engine:
-    return create_engine(url)
+class LoginSession(Base):
+    __tablename__ = "sessions"
+    token_hash: Mapped[str] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+
+
+def make_engine(url: str | None = None) -> Engine:
+    return create_engine(url or os.environ.get("DATABASE_URL", DEFAULT_DATABASE_URL))
 
 
 @contextmanager

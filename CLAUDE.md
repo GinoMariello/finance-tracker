@@ -12,6 +12,7 @@ Personal finance app (resume project): bank CSV import â†’ LLM categorization â†
 - Schema changes go through a new Alembic migration in `migrations/versions/`, never by hand.
 
 ## Commands
-- Setup: `python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt`
+- Setup: `python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/pip install -e .`
+- Use the app: `.venv/bin/finance --help` (signup, login, import FILE, list, summary, logout, delete-account)
 - Database (once): `brew install postgresql@17 && brew services start postgresql@17 && scripts/setup_db.sh && .venv/bin/alembic upgrade head`
 - Tests: `.venv/bin/python -m pytest -q` (storage tests need Postgres running; they use the `finance_test` DB)

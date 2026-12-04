@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "finance-tracker"
+version = "0.1.0"
+requires-python = ">=3.12"
+
+[project.scripts]
+finance = "finance_tracker.cli:app"
+
+[tool.setuptools]
+packages = ["finance_tracker"]
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"
