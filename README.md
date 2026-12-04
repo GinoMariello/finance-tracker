@@ -81,3 +81,7 @@ and write another user's data and must be blocked by the database. All test data
 - [ ] Docker + AWS deployment, CI
 - [ ] Spending dashboard (Power BI / Tableau)
 - [ ] Rewrite the CSV parser in Rust (PyO3) and benchmark it against Python
+
+## License
+
+[MIT](LICENSE)
